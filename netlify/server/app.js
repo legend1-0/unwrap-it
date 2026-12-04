@@ -2,7 +2,7 @@
 // production and the Vite dev server runs the same code locally.
 //
 // Routes
-//   GET  /api/health
+//   GET  /api/health               add ?ai=1 to test one real AI call
 //   POST /api/look                 AI guesses and roasts a drawing (before wrapping)
 //   POST /api/gifts                wrap a gift: drawing + secret gift + shop link
 //   GET  /api/gifts/:id            public info (who it's from, never the gift itself)
@@ -14,7 +14,7 @@
 //   GET  /api/gifts/:id/live       WebSocket: the giver watches live and sends reactions
 
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { lookAtDrawing, judgeGuess, aiEnabled } from './ai.js'
+import { lookAtDrawing, judgeGuess, aiEnabled, aiCheck, MODEL } from './ai.js'
 import { shopLink } from './shop.js'
 import { LiveHub } from './live.js'
 
@@ -38,6 +38,7 @@ export function createApp(deps) {
   const hub = new LiveHub()
   const lookLimiter = rateLimiter({ max: 20, windowMs: 10 * 60_000, now })
   const wrapLimiter = rateLimiter({ max: 15, windowMs: 10 * 60_000, now })
+  const checkLimiter = rateLimiter({ max: 3, windowMs: 60_000, now })
 
   /** @param {Request} req */
   async function handle(req) {
@@ -47,7 +48,14 @@ export function createApp(deps) {
     const [, a, id, action] = parts
 
     try {
-      if (a === 'health' && req.method === 'GET') return json({ ok: true, ai: aiEnabled() })
+      if (a === 'health' && req.method === 'GET') {
+        // /api/health?ai=1 makes one tiny real AI call (rate limited).
+        if (url.searchParams.get('ai') === '1') {
+          if (!checkLimiter(clientIp(req))) return json({ error: 'Try again in a minute.' }, 429)
+          return json({ ok: true, server: 'Netlify Server is running', ...(await aiCheck()) })
+        }
+        return json({ ok: true, server: 'Netlify Server is running', aiKey: aiEnabled(), model: MODEL })
+      }
 
       if (a === 'look' && req.method === 'POST') {
         if (!lookLimiter(clientIp(req))) return json({ error: 'Slow down! Try again in a few minutes.' }, 429)

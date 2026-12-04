@@ -7,7 +7,9 @@ import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
 
-const MODEL = process.env.UNWRAP_AI_MODEL || 'claude-opus-5-5'
+// Sonnet 5.5 is listed in Netlify's AI Gateway announcements; Opus 5.5 is not
+// (as of 2026-12-04). Override with the UNWRAP_AI_MODEL environment variable.
+export const MODEL = process.env.UNWRAP_AI_MODEL || 'claude-sonnet-5-5'
 
 /** @type {Anthropic | null} */
 let client = null
@@ -19,6 +21,27 @@ function getClient() {
 
 export function aiEnabled() {
   return Boolean(process.env.ANTHROPIC_API_KEY)
+}
+
+/**
+ * Makes one tiny real call, so you can confirm AI works on the live site.
+ * @returns {Promise<{ ai: 'off' | 'works' | 'failed', model: string, reply?: string, error?: string }>}
+ */
+export async function aiCheck() {
+  const c = getClient()
+  if (!c) return { ai: 'off', model: MODEL, error: 'No ANTHROPIC_API_KEY. Is AI Gateway on for this site?' }
+  try {
+    const res = await c.messages.create({
+      model: MODEL,
+      max_tokens: 200,
+      output_config: { effort: 'low' },
+      messages: [{ role: 'user', content: 'Reply with exactly: ho ho ho' }],
+    })
+    const text = res.content.find((b) => b.type === 'text')?.text || ''
+    return { ai: 'works', model: MODEL, reply: text.slice(0, 40) }
+  } catch (err) {
+    return { ai: 'failed', model: MODEL, error: String(err?.message || err).slice(0, 300) }
+  }
 }
 
 const LookSchema = z.object({

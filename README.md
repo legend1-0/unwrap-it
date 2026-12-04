@@ -39,7 +39,8 @@ npm test
 
 1. In Netlify, **Add new project → Import from Git** and pick this repo. Build settings come from `netlify.toml` (`npm run build`, publish `dist`).
 2. Netlify Server is in Early Access: make sure it's enabled for your team.
-3. AI Gateway provides `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` automatically. Optional: set `UNWRAP_AI_MODEL` to choose the model.
+3. AI Gateway provides `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` automatically. The default model is `claude-sonnet-5-5`; set `UNWRAP_AI_MODEL` to choose another.
+4. Check it: open `/api/health` on your site (the server is running), then `/api/health?ai=1` (one real AI call; `"ai": "works"` means the roasts are live).
 
 ## Layout
 
