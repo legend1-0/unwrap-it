@@ -77,7 +77,7 @@ test('too slow is rejected, a fresh attempt works', async () => {
   const { call, tick } = setup()
   const { id } = (await call('POST', '/api/gifts', wrapBody)).body
   const a1 = await call('POST', `/api/gifts/${id}/start`)
-  tick(130_000)
+  tick(131_000)
   const late = await call('POST', `/api/gifts/${id}/unwrap`, { attemptId: a1.body.attemptId, guess: 'x' })
   assert.equal(late.status, 409)
   assert.equal(late.body.timeUp, true)

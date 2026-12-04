@@ -306,6 +306,9 @@ export function createPuzzle(host, image, opts) {
       drag = null
       dirty = true
     },
+    unlock() {
+      locked = false
+    },
     placed: () => pieces.filter((p) => p.placed).length,
     /** Test helper: solve every piece but `leave`. */
     _solveAllBut(leave = 0) {

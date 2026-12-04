@@ -19,7 +19,7 @@ import { shopLink } from './shop.js'
 import { LiveHub } from './live.js'
 
 export const PUZZLE_SECONDS = 120
-const GRACE_MS = 6_000 // network slack on top of the 2 minutes
+const GRACE_MS = 10_000 // the 3-2-1 countdown plus network slack, on top of the 2 minutes
 const MAX_IMAGE_BYTES = 450_000
 const MAX_ATTEMPTS_KEPT = 30
 

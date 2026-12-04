@@ -4,9 +4,17 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [localApi()],
+  plugins: [localApi(), siteUrl()],
   build: { target: 'es2020' },
 })
+
+/** Link previews need absolute image URLs. Netlify sets URL during builds. */
+function siteUrl() {
+  return {
+    name: 'unwrap-site-url',
+    transformIndexHtml: (html) => html.replaceAll('%SITE_URL%', (process.env.URL || '').replace(/\/$/, '')),
+  }
+}
 
 function localApi() {
   return {

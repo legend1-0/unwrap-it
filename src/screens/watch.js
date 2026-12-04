@@ -1,4 +1,5 @@
-import { esc, $, $$, api, fmtTime, go, liveSocket } from '../lib.js'
+import { esc, $, $$, api, fmtTime, liveSocket } from '../lib.js'
+import { brandBar } from '../ui.js'
 
 const REACTIONS = ['😂', '🔥', '😭', '⏰', '👀', '🎁', '💀', '🙏']
 
@@ -8,39 +9,37 @@ export function renderWatch(root, id, key) {
   let poll = 0
   let status = null
   const view = { phase: 'waiting', placed: 0, left: 120, attempt: 0, connected: false }
+  const statusUrl = `/api/gifts/${encodeURIComponent(id)}/status?key=${encodeURIComponent(key)}`
 
   root.innerHTML = `<section class="screen center-screen"><div class="spinner" aria-label="Loading"></div></section>`
-
   start()
 
   async function start() {
     try {
-      status = await api(`/api/gifts/${encodeURIComponent(id)}/status?key=${encodeURIComponent(key)}`)
+      status = await api(statusUrl)
     } catch {
       root.innerHTML = `
-        <section class="screen center-screen"><div class="card center">
-          <h1>Can't find that gift</h1>
-          <p class="sub">This watch link is only for the person who wrapped the gift.</p>
-          <button class="btn primary" id="home">Home</button>
-        </div></section>`
-      $('#home', root).addEventListener('click', () => go('/'))
+        <section class="screen">
+          ${brandBar()}
+          <div class="card center">
+            <h1>Can't find that gift</h1>
+            <p class="sub">This watch link only works for the person who wrapped the gift.</p>
+            <a class="btn primary big" href="/" data-nav>Go home</a>
+          </div>
+        </section>`
       return
     }
     view.attempt = status.attempts
     if (status.result) view.phase = 'done'
     paint()
-    live = liveSocket(
-      `/api/gifts/${encodeURIComponent(id)}/live?role=watch&key=${encodeURIComponent(key)}`,
-      onLive,
-      (s) => {
-        view.connected = s === 'open'
-        $('#conn', root)?.classList.toggle('on', view.connected)
-      },
-    )
+    live = liveSocket(`/api/gifts/${encodeURIComponent(id)}/live?role=watch&key=${encodeURIComponent(key)}`, onLive, (s) => {
+      view.connected = s === 'open'
+      $('#conn', root)?.classList.toggle('on', view.connected)
+    })
     // Backup in case WebSockets are blocked on this network.
     poll = setInterval(async () => {
       try {
-        const s = await api(`/api/gifts/${encodeURIComponent(id)}/status?key=${encodeURIComponent(key)}`)
+        const s = await api(statusUrl)
         if (s.result && !status.result) {
           status = s
           view.phase = 'done'
@@ -67,6 +66,8 @@ export function renderWatch(root, id, key) {
       view.phase = 'playing'
       view.placed = msg.placed
       view.left = msg.left
+      // Update in place so the reaction buttons don't jump around.
+      if ($('#stats', root)) return updateStats()
     } else if (msg.type === 'failed') {
       view.phase = 'failed'
       status.fails = msg.fails
@@ -77,58 +78,63 @@ export function renderWatch(root, id, key) {
     paint()
   }
 
+  function updateStats() {
+    $('#left', root).textContent = fmtTime(view.left * 1000)
+    $('#left', root).classList.toggle('hurry', view.left <= 15)
+    $('#pcs', root).textContent = `${view.placed}/20`
+    $('#bar', root).style.width = `${(view.placed / 20) * 100}%`
+  }
+
   function paint() {
     const r = status.result
-    const headline = {
-      waiting: `Waiting for ${esc(status.to)} to open it…`,
-      opened: `${esc(status.to)} opened the gift! 👀`,
-      playing: `${esc(status.to)} is solving it!`,
-      failed: `${esc(status.to)} ran out of time 😂`,
-      done: `${esc(status.to)} unwrapped it! 🎉`,
+    const to = esc(status.to)
+    const head = {
+      waiting: ['📨', `Waiting for ${to} to open it`, 'Keep this page open. You will see everything live.'],
+      opened: ['👀', `${to} opened the gift!`, 'They are reading the rules…'],
+      playing: ['🧩', `${to} is solving it!`, ''],
+      failed: ['😂', `${to} ran out of time`, `Fails so far: ${status.fails}. They can try again.`],
+      done: ['🎉', `${to} unwrapped it!`, ''],
     }[view.phase]
 
     root.innerHTML = `
       <section class="screen watch">
-        <header class="topbar">
-          <button class="icon-btn" id="back" aria-label="Home">←</button>
-          <span class="live-tag"><i id="conn" class="${view.connected ? 'on' : ''}"></i> LIVE</span>
-          <span></span>
-        </header>
+        ${brandBar({ back: true, right: `<span class="live-tag"><i id="conn" class="${view.connected ? 'on' : ''}"></i>LIVE</span>` })}
         <div class="card center">
-          <p class="eyebrow">Your gift: ${esc(status.giftName)}</p>
-          <h1>${headline}</h1>
+          <p class="eyebrow">Your gift · ${esc(status.giftName)}</p>
+          <div class="watch-emoji" aria-hidden="true">${head[0]}</div>
+          <h1>${head[1]}</h1>
+          ${head[2] ? `<p class="sub">${head[2]}</p>` : ''}
           ${
             view.phase === 'playing'
-              ? `<div class="live-stats">
-                  <div><b>${fmtTime(view.left * 1000)}</b><span>left</span></div>
-                  <div><b>${view.placed}/20</b><span>pieces</span></div>
+              ? `<div class="live-stats" id="stats">
+                  <div><b id="left">${fmtTime(view.left * 1000)}</b><span>left</span></div>
+                  <div><b id="pcs">${view.placed}/20</b><span>pieces</span></div>
                   <div><b>${view.attempt || 1}</b><span>try</span></div>
                 </div>
-                <div class="progress"><span style="width:${(view.placed / 20) * 100}%"></span></div>`
+                <div class="bar big"><span id="bar" style="width:${(view.placed / 20) * 100}%"></span></div>`
               : ''
           }
           ${
             view.phase === 'done' && r
               ? `<div class="live-stats">
                   <div><b>${fmtTime(r.timeMs)}</b><span>time</span></div>
-                  <div><b>${r.attempt}</b><span>tries</span></div>
+                  <div><b>${r.attempt}</b><span>${r.attempt === 1 ? 'try' : 'tries'}</span></div>
                 </div>
                 ${r.guess ? `<p class="sub">They guessed <b>“${esc(r.guess)}”</b> ${r.verdict?.correct ? '✅' : '❌'}</p>` : '<p class="sub">They had no idea what it was 😂</p>'}
-                ${r.verdict?.line ? `<p class="roast">🤖 ${esc(r.verdict.line)}</p>` : ''}`
+                ${r.verdict?.line ? `<p class="roast">${esc(r.verdict.line)}</p>` : ''}
+                <a class="btn primary big" href="/?wrap" data-nav>Wrap another gift</a>`
               : ''
           }
-          ${view.phase === 'waiting' ? `<p class="sub">Tries so far: ${status.attempts}. Keep this page open.</p>` : ''}
-          ${view.phase === 'failed' ? `<p class="sub">Fails so far: ${status.fails}. They can try again.</p>` : ''}
           ${
             view.phase !== 'done'
-              ? `<p class="label">Send a reaction to their screen</p>
+              ? `<p class="label">Heckle them: tap to send to their screen</p>
                  <div class="react-bar">${REACTIONS.map((e) => `<button class="react" data-e="${e}" aria-label="Send ${e}">${e}</button>`).join('')}</div>`
               : ''
           }
-          <div class="linkbox"><input readonly value="${esc(`${location.origin}/?g=${id}`)}" aria-label="Gift link"/></div>
         </div>
+        <div class="linkbox standalone"><input readonly value="${esc(`${location.origin}/?g=${id}`)}" aria-label="Gift link"/></div>
       </section>`
-    $('#back', root).addEventListener('click', () => go('/'))
+    $('#back', root)?.addEventListener('click', () => history.length > 1 ? history.back() : (location.href = '/'))
     $$('.react', root).forEach((b) =>
       b.addEventListener('click', () => {
         live?.send({ type: 'react', emoji: b.dataset.e })
