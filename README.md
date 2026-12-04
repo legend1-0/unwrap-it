@@ -4,6 +4,8 @@
 
 A gifting party game for [Netlify Unwrapped](https://www.netlify.com/unwrapped/) (Week 1: gifting or games).
 
+**Play it:** https://unwrap-it-3dn0.netlify.app · **Try the demo puzzle:** https://unwrap-it-3dn0.netlify.app/?demo
+
 1. **Wrap:** pick the real gift for a friend and where to buy it, then draw it as badly as you like. An AI looks at your drawing, guesses what it is and roasts you.
 2. **Send:** share the link (WhatsApp button included).
 3. **Unwrap:** your friend gets a **20-piece jigsaw of your drawing** and a **2-minute timer**. Run out of time and the pieces scatter again.
